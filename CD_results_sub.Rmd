@@ -549,15 +549,21 @@ results_3 <- results_3 %>%
 rename(marg_estimate = marg_estimate....round.pooled_marginal_effects.estimate.9...digits...2.)
 print(results_3)
 
-# > sd(as.numeric(!is.na(data_elig$crown_heel)))
-# [1] 0.3118711
+# data_S3 <- data_elig %>%
+# filter(death_36wpma != 1 | is.na(death_36wpma) | !is.na(wpma36_length_Z)) 
+# temp <- data_S3[which(!is.na(data_S3$wpma36_length_Z)),]
+# temp2 <- temp[which(temp$crown_heel != "" & temp$crown_heel != "ASKU" & temp$crown_heel != "UNK"),]
+# table(temp2$crown_heel)
+# temp2$crown_heel <- as.numeric(temp2$crown_heel)
+# mean(temp2$crown_heel) #44.47621
+# sd(temp2$crown_heel) #3.051357
 
 ```
 <!-- The data for this estimand includes randomised participants known to survive until 36.0 weeks PMA (n = 680). Of these participants, 35 were missing their standardised length Z-scores at 36.0 weeks PMA: 9 was withdrawn by 36 weeks PMA, 1 had their growth variables collected outside the 34-38 week window, 6 were discharged to secondary hospitals before 36.0 weeks PMA, and 27 did not have their length recorded at 36.0 week PMA, leaving 645 participants available for analysis. The length Z-scores of these 35 participants were imputed informed by prematurity strata and multiple birth status. -->
 
-After adjustment for relevant covariates, the intervention group had a statistically significant mean difference of 0.20 in length Z-scores (SD from our cohort translate to cm) compared to the control group, translating to mean difference of approximately 0.062cm* longer than the control group within the cohort (marginal adjusted difference in means: 0.20, 95% CI: 0.05 to 0.35; B-H adjusted p-value = 0.007).
+After adjustment for relevant covariates, the intervention group had a statistically significant mean difference of 0.20 in length Z-scores (SD from our cohort translate to cm) compared to the control group, translating to mean difference of approximately 0.64cm* longer than the control group within the cohort (marginal adjusted difference in means: 0.20, 95% CI: 0.05 to 0.35; B-H adjusted p-value = 0.007).
 
-*0.20 x 0.31 (SD of the crown-heel length at 36.0wk PMA of the cohort)
+*0.20 x 3.0 (SD of the crown-heel length at 36.0wk PMA of the cohort)
 
 # S4: Standardised head circumference at 36.0 w PMA (window 34.0 to <38.0 w PMA, general linear regression model)
 ```{r Estimand_S4, echo=FALSE, message = FALSE, warning = FALSE}
@@ -1307,106 +1313,105 @@ print(results_18)
 
 There was insufficient evidence to conclude a significant difference in the adjusted rate of number of sepsis episodes between the intervention and control groups (marginal adjusted rate ratio 0.94, 95% CI: 0.44 to 2.03, p-value = 0.877.
 
-<!-- ##PLATIPUS scores -->
+##PLATIPUS scores
 
-<!-- ```{r E1_analysis} -->
+```{r E1_analysis}
 
-<!-- # Platipus score to be derived -->
-<!-- data_plat <- read.csv("C:/Users/ETay/Documents/Work documents/CIRCA DIEM/Data/Plat_data.csv", stringsAsFactors = FALSE, header = TRUE) -->
+# Platipus score to be derived
+data_plat <- read.csv("C:/Users/ETay/Documents/Work documents/CIRCA DIEM/Data/Plat_data.csv", stringsAsFactors = FALSE, header = TRUE)
 
-<!-- # For the CIRCA DIEM trial, the following levels of the ordinal scale will be collapsed together for -->
-<!-- # the statistical analysis and reporting: -->
-<!-- # • Levels 1-3 as all trial eligible participants meet the criteria for score 3 -->
-<!-- # • Levels 11-14 as these events may be rare and are collected as either serious adverse events, -->
-<!-- # adverse events of special interest, or from clinical care ultrasound report(s -->
+# For the CIRCA DIEM trial, the following levels of the ordinal scale will be collapsed together for
+# the statistical analysis and reporting:
+# • Levels 1-3 as all trial eligible participants meet the criteria for score 3
+# • Levels 11-14 as these events may be rare and are collected as either serious adverse events,
+# adverse events of special interest, or from clinical care ultrasound report(s
 
-<!-- # table(data_plat$Platipus_score, exclude = NULL) -->
-<!-- #  -->
-<!-- #    3    4    5    6    7    8    9   10   11   12   13   15 <NA>  -->
-<!-- #    8   95   27   28  362   27   42    1   28   10    2   12  227  -->
+# table(data_plat$Platipus_score, exclude = NULL)
+#
+#    3    4    5    6    7    8    9   10   11   12   13   15 <NA>
+#    8   95   27   28  362   27   42    1   28   10    2   12  227
 
-<!-- #table(data_E1$Plat_score_new) -->
+#table(data_E1$Plat_score_new)
 
-<!--   #1   4   5   6   7   8   9  10  11  15  -->
-<!--  # 7  76  22  26 307  25  40   1  33  10  -->
+  #1   4   5   6   7   8   9  10  11  15
+ # 7  76  22  26 307  25  40   1  33  10
 
-<!-- data_E1 <- data_plat %>% -->
-<!--   dplyr::select(study_id, Platipus_score) %>% -->
-<!--   right_join(data_elig, Platipus_score, by = "study_id") %>% -->
-<!--   mutate(Plat_score_new = case_when(Platipus_score == 3 ~ 1, -->
-<!--                                     Platipus_score %in% c(11,12,13) ~ 11, -->
-<!--                                     .default = Platipus_score)) %>% -->
-<!-- data_E1 <- data_E1 %>% -->
-<!--   dplyr::select(Platipus_score, Plat_score_new, rand_gp, ga_strata, multiple, ans.factor, Birth_weight_Z, sex, recr_hosp.factor) %>% -->
-<!--   tidyr::drop_na(Platipus_score, Plat_score_new, rand_gp, ga_strata, multiple, ans.factor, Birth_weight_Z, sex) %>% -->
-<!--   add_rcs_splines(x_var = Birth_weight_Z, probs = c(0.1, 0.4, 0.6, 0.9)) %>% -->
-<!--   mutate(platipus_score.f = factor(Plat_score_new, ordered = TRUE)) -->
+data_E1 <- data_plat %>%
+  dplyr::select(study_id, Platipus_score) %>%
+  right_join(data_elig, Platipus_score, by = "study_id") %>%
+  mutate(Plat_score_new = case_when(Platipus_score == 3 ~ 1,
+                                    Platipus_score %in% c(11,12,13) ~ 11,
+                                    .default = Platipus_score)) %>%
+  dplyr::select(Platipus_score, Plat_score_new, rand_gp, ga_strata, multiple, ans.factor, Birth_weight_Z, sex, recr_hosp.factor) %>%
+  tidyr::drop_na(Platipus_score, Plat_score_new, rand_gp, ga_strata, multiple, ans.factor, Birth_weight_Z, sex) %>%
+  add_rcs_splines(x_var = Birth_weight_Z, probs = c(0.1, 0.4, 0.6, 0.9)) %>%
+  mutate(platipus_score.f = factor(Plat_score_new, ordered = TRUE))
 
-<!-- fit_E1 <- polr(platipus_score.f ~ rand_gp + multiple + ans.factor + ga_strata + sex + recr_hosp.factor + -->
-<!--                                   Birth_weight_Z1 + Birth_weight_Z2 + Birth_weight_Z3, -->
-<!--                     data = data_E1, Hess = TRUE) -->
+fit_E1 <- polr(platipus_score.f ~ rand_gp + multiple + ans.factor + ga_strata + sex + recr_hosp.factor +
+                                  Birth_weight_Z1 + Birth_weight_Z2 + Birth_weight_Z3,
+                    data = data_E1, Hess = TRUE)
 
-<!-- summary_fit_E1 <- summary(fit_E1) -->
-
-
-
-<!-- #Wald-s test for p_value -->
-<!-- # 1. Extract the specific coefficient and standard error -->
-<!-- coef_value <- summary(fit_E1)$coefficients["rand_gp", "Value"] -->
-<!-- std_error  <- summary(fit_E1)$coefficients["rand_gp", "Std. Error"] -->
-
-<!-- # 2. Compute the Wald Chi-Squared statistic (df = 1) -->
-<!-- wald_randgp <- (coef_value / std_error)^2 -->
-
-<!-- # 3. Calculate the p-value -->
-<!-- p_val_randgp <- pchisq(wald_randgp, df = 1, lower.tail = FALSE) -->
-
-<!-- # 4. Print the result -->
-<!-- print(p_val_randgp) -->
-
-<!-- #Wald-s test for p_value -->
-<!-- # 1. Extract the specific coefficient and standard error -->
-<!-- coef_value <- summary(fit_E1)$coefficients["3|4", "Value"] -->
-<!-- std_error  <- summary(fit_E1)$coefficients["3|4", "Std. Error"] -->
-
-<!-- # 2. Compute the Wald Chi-Squared statistic (df = 1) -->
-<!-- wald_34 <- (coef_value / std_error)^2 -->
-
-<!-- # 3. Calculate the p-value -->
-<!-- p_val_34 <- pchisq(wald_34, df = 1, lower.tail = FALSE) -->
-
-<!-- # 4. Print the result -->
-<!-- print(p_val_34) -->
+summary_fit_E1 <- summary(fit_E1)
 
 
 
+#Wald-s test for p_value
+# 1. Extract the specific coefficient and standard error
+coef_value <- summary(fit_E1)$coefficients["rand_gp", "Value"]
+std_error  <- summary(fit_E1)$coefficients["rand_gp", "Std. Error"]
 
-<!-- wald <- list() -->
-<!-- p_val <- list() -->
+# 2. Compute the Wald Chi-Squared statistic (df = 1)
+wald_randgp <- (coef_value / std_error)^2
 
-<!-- p_val <- function(fit_summ) { -->
-<!--   coef_value <- summary(fit_summ)$coefficients["i", "Value"] -->
-<!--   std_error  <- summary(fit_summ)$coefficients["i", "Std. Error"] -->
-<!--   wald <- (coef_value / std_error)^2 -->
-<!--   p_val <- pchisq(wald, df = 1, lower.tail = FALSE) -->
+# 3. Calculate the p-value
+p_val_randgp <- pchisq(wald_randgp, df = 1, lower.tail = FALSE)
 
-<!--   return() -->
-<!-- } -->
+# 4. Print the result
+print(p_val_randgp)
 
-<!-- levels <- c("3|4", "4|5", "5|6", "6|7", "7|8", "8|9", "9|10", "10|11", "11|12", "12|13", "13|15") -->
+#Wald-s test for p_value
+# 1. Extract the specific coefficient and standard error
+coef_value <- summary(fit_E1)$coefficients["3|4", "Value"]
+std_error  <- summary(fit_E1)$coefficients["3|4", "Std. Error"]
 
-<!-- for (i in levels) { -->
-<!--   p_val(fit_E1) -->
+# 2. Compute the Wald Chi-Squared statistic (df = 1)
+wald_34 <- (coef_value / std_error)^2
 
-<!--   return() -->
-<!-- } -->
+# 3. Calculate the p-value
+p_val_34 <- pchisq(wald_34, df = 1, lower.tail = FALSE)
+
+# 4. Print the result
+print(p_val_34)
 
 
-<!-- E1_diff_marginal <- avg_comparisons( fit_E1, variables = "rand_gp", comparison = "difference", vcov = "HC3") -->
-<!-- E1_diff_marginal <- tidy(E1_diff_marginal) -->
-<!-- E1_diff_marginal$p.value <- 2 * (1 - pnorm(abs(E1_diff_marginal$estimate / E1_diff_marginal$std.error))) -->
 
-<!-- ``` -->
+
+wald <- list()
+p_val <- list()
+
+p_val <- function(fit_summ) {
+  coef_value <- summary(fit_summ)$coefficients["i", "Value"]
+  std_error  <- summary(fit_summ)$coefficients["i", "Std. Error"]
+  wald <- (coef_value / std_error)^2
+  p_val <- pchisq(wald, df = 1, lower.tail = FALSE)
+
+  return()
+}
+
+levels <- c("3|4", "4|5", "5|6", "6|7", "7|8", "8|9", "9|10", "10|11", "11|12", "12|13", "13|15")
+
+for (i in levels) {
+  p_val(fit_E1)
+
+  return()
+}
+
+
+E1_diff_marginal <- avg_comparisons( fit_E1, variables = "rand_gp", comparison = "difference", vcov = "HC3")
+E1_diff_marginal <- tidy(E1_diff_marginal)
+E1_diff_marginal$p.value <- 2 * (1 - pnorm(abs(E1_diff_marginal$estimate / E1_diff_marginal$std.error)))
+
+```
 
 
 
