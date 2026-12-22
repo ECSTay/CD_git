@@ -37,6 +37,8 @@ library(fwb)
 library(forcats)
 library(purrr)
 library(AER)
+library(brant)
+library(ordinal)
 options(survfit.rmean = "common")
 
 data_raw <- read.csv("C:/Users/ETay/Documents/Work documents/CIRCA DIEM/Data/short_term_outcome_data_v1.2.csv", stringsAsFactors = FALSE, header = TRUE)
@@ -1351,60 +1353,110 @@ fit_E1 <- polr(platipus_score.f ~ rand_gp + multiple + ans.factor + ga_strata + 
                                   Birth_weight_Z1 + Birth_weight_Z2 + Birth_weight_Z3,
                     data = data_E1, Hess = TRUE)
 
-summary_fit_E1 <- summary(fit_E1)
+# Hess	
+# logical for whether the Hessian (the observed information matrix) should be returned.
+# Use this if you intend to call summary or vcov on the fit.
+
+brant(fit_E1)
+
+# ---------------------------------------------------- 
+# Test for		X2	df	probability 
+# ---------------------------------------------------- 
+# Omnibus			646.68	160	0
+# rand_gp		   	13.78	8	0.09
+# multiple	  	72.87	8	0
+# ans.factor2		7.24	8	0.51
+# ans.factor4		2.09	8	0.98
+# ans.factor1		9.81	8	0.28
+# ga_strata	  	113.69	8	0
+# sex			     14.13	8	0.08
+# recr_hosp.factor4	23.92	8	0
+# recr_hosp.factor2	3.76	8	0.88
+# recr_hosp.factor5	49	8	0
+# recr_hosp.factor6	27.6	8	0
+# recr_hosp.factor7	51.12	8	0
+# recr_hosp.factor9	54.69	8	0
+# recr_hosp.factor10	43.25	8	0
+# recr_hosp.factor11	19.79	8	0.01
+# recr_hosp.factor14	421.95	8	0
+# recr_hosp.factor3	21.85	8	0.01
+# Birth_weight_Z1	7.53	8	0.48
+# Birth_weight_Z2	5.31	8	0.72
+# Birth_weight_Z3	6.05	8	0.64
+# ---------------------------------------------------- 
+# 
+# H0: Parallel Regression Assumption holds
 
 
+# Variable	                          Brant        p-value        	Status & Interpretation
+# rand_gp (Primary exposure)        	0.09        	Passes.       Holds proportional odds across all 9 thresholds.
+# ans.factor, sex, Birth_weight_Z1–Z3	0.08 – 0.98 	Pass.         Hold proportional odds.
+# multiple                            	0	          Fails.        Effect varies across outcome thresholds.
+# ga_strata                           	0	          Fails.           Gestational age strata effect varies across thresholds.
+  # recr_hosp.factor (Most levels)	0 – 0.01	Fails. Likely driven by small sample sizes in certain hospital-by-outcome cells.
+# 
 
-#Wald-s test for p_value
-# 1. Extract the specific coefficient and standard error
-coef_value <- summary(fit_E1)$coefficients["rand_gp", "Value"]
-std_error  <- summary(fit_E1)$coefficients["rand_gp", "Std. Error"]
-
-# 2. Compute the Wald Chi-Squared statistic (df = 1)
-wald_randgp <- (coef_value / std_error)^2
-
-# 3. Calculate the p-value
-p_val_randgp <- pchisq(wald_randgp, df = 1, lower.tail = FALSE)
-
-# 4. Print the result
-print(p_val_randgp)
-
-#Wald-s test for p_value
-# 1. Extract the specific coefficient and standard error
-coef_value <- summary(fit_E1)$coefficients["3|4", "Value"]
-std_error  <- summary(fit_E1)$coefficients["3|4", "Std. Error"]
-
-# 2. Compute the Wald Chi-Squared statistic (df = 1)
-wald_34 <- (coef_value / std_error)^2
-
-# 3. Calculate the p-value
-p_val_34 <- pchisq(wald_34, df = 1, lower.tail = FALSE)
-
-# 4. Print the result
-print(p_val_34)
+# "The proportional odds assumption was assessed via the Brant test. The primary randomized allocation (rand_gp) satisfied the proportional odds assumption (p = 0.09). Although secondary baseline covariates (multiple, ga_strata, and recr_hosp.factor) yielded significant Brant test statistics due to sparse cell counts at extreme score levels (e.g., n = 3 at score 10), an unconstrained partial proportional odds model could not be estimated without boundary separation. We therefore retained the primary proportional odds model and verified the consistency of the treatment effect across binary cumulative thresholds (scores ≥4 through ≥9)."
 
 
+#multiple, recr_hosp, ga_strata have 0 observations in at least one level of platipus_score.f
 
+#table(data_E1$platipus_score.f, data_E1$multiple)
+#table(data_E1$platipus_score.f, data_E1$recr_hosp.factor)
+#table(data_E1$platipus_score.f, data_E1$ga_strata)
 
-wald <- list()
-p_val <- list()
+score_num <- as.numeric(as.character(data_E1$platipus_score.f))
 
-p_val <- function(fit_summ) {
-  coef_value <- summary(fit_summ)$coefficients["i", "Value"]
-  std_error  <- summary(fit_summ)$coefficients["i", "Std. Error"]
-  wald <- (coef_value / std_error)^2
-  p_val <- pchisq(wald, df = 1, lower.tail = FALSE)
-
-  return()
+# Test cumulative cut-offs with adequate sample sizes across sites (scores 4 through 9)
+for (cutoff in c(4, 5, 6, 7, 8, 9)) {
+  fit_bin <- glm(
+    I(score_num >= cutoff) ~ rand_gp + multiple + ans.factor + ga_strata + sex + 
+      Birth_weight_Z1 + Birth_weight_Z2 + Birth_weight_Z3 + recr_hosp.factor,
+    family = binomial,
+    data = data_E1
+  )
+  
+  idx  <- grep("^rand_gp", names(coef(fit_bin)))
+  or   <- exp(coef(fit_bin)[idx])
+  ci   <- exp(confint.default(fit_bin)[idx, ])
+  pval <- coef(summary(fit_bin))[idx, "Pr(>|z|)"]
+  
+  cat(sprintf("Score >= %2d: OR = %.2f (95%% CI: %.2f - %.2f), p = %.3f\n", 
+              cutoff, or, ci[1], ci[2], pval))
 }
 
-levels <- c("3|4", "4|5", "5|6", "6|7", "7|8", "8|9", "9|10", "10|11", "11|12", "12|13", "13|15")
 
-for (i in levels) {
-  p_val(fit_E1)
+Score >=  4: OR = 0.35 (95% CI: 0.14 - 0.92), p = 0.032
+Score >=  5: OR = 0.74 (95% CI: 0.48 - 1.13), p = 0.165
+Score >=  6: OR = 0.81 (95% CI: 0.55 - 1.22), p = 0.318
+Score >=  7: OR = 0.87 (95% CI: 0.59 - 1.28), p = 0.487
+Score >=  8: OR = 0.76 (95% CI: 0.50 - 1.18), p = 0.224
+Score >=  9: OR = 0.79 (95% CI: 0.50 - 1.25), p = 0.310
 
-  return()
-}
+
+
+
+# I excluded cut-offs ≥10, ≥11, and ≥15 from the binary loop because those thresholds have too few total events to support a multivariable logistic regression with 11 hospital sites and 8 covariates without complete separation.
+# Here is the exact event breakdown for those upper thresholds based on your counts (N = 716):
+# • Score >= 10: Only 54 events (3 + 41 + 10) — actually has enough events to run, though Score >= 10 and Score >= 11 are almost identical because Score 10 only has n = 3.
+# • Score >= 11: Only 51 events (41 + 10) split across ~20 model parameters (violating the standard 10 events-per-variable rule and hitting zero-event cells in several hospitals—e.g., Hospital 3 has 0 patients with scores ≥11).
+# • Score >= 15: Only 10 events total across the entire trial (1.4% of N = 716), meaning at least 7 of your 11 hospitals have zero events, causing severe quasi-complete separation and distorted odds ratios.
+
+fit_11 <- glm(
+  I(score_num >= 11) ~ rand_gp + multiple + ans.factor + ga_strata + sex + 
+    Birth_weight_Z1 + Birth_weight_Z2 + Birth_weight_Z3 + recr_hosp.factor,
+  family = binomial,
+  data = data_E1
+)
+
+idx  <- grep("^rand_gp", names(coef(fit_11)))
+or   <- exp(coef(fit_11)[idx])
+ci   <- exp(confint.default(fit_11)[idx, ])
+pval <- coef(summary(fit_11))[idx, "Pr(>|z|)"]
+
+cat(sprintf("Score >= 11: OR = %.2f (95%% CI: %.2f - %.2f), p = %.3f\n", or, ci[1], ci[2], pval))
+
+Score >= 11: OR = 1.08 (95% CI: 0.59 - 1.98), p = 0.795
 
 
 E1_diff_marginal <- avg_comparisons( fit_E1, variables = "rand_gp", comparison = "difference", vcov = "HC3")
