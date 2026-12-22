@@ -539,6 +539,755 @@ ae1.strata.elig.prior
 
 \newpage
 
+#ESTIMAND 11
+##Randomised
+
+```{r Estimand_S11_rand, echo=FALSE, message = FALSE, warning = FALSE}
+## the duration of mechanical ventilation for participants who survive to 44.0 w PMA****
+#Randomised trial eligible participants and allocated siblings from multiple births, excluding participants who withdrew, were lost to follow-up, discharged to #non-participating hospital## or died within 44.0 w PMA.
+
+##Survival to 44wPMA: 11 confirmed died, 520 confirmed alive, 213 - survival stauts missing from the data      
+
+#add a decimal place
+#if one person - just say what the number is - for the publication have to exclude
+
+
+est.strata.lessthan44 <- data_11_elig %>%
+  #filter(death_44wpma != 1, withdraw_44wpma != 1) %>%
+  filter(as.Date(dischhome_dtm) <= (as.Date(date_36wpma) + days(56))) %>%
+  mutate(
+    Mechanical_ventilation_duration = as.numeric(Mechanical_ventilation_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, rand_gp, nonrand_gp, Mechanical_ventilation_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = Mechanical_ventilation_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = rand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = Mechanical_ventilation_duration,
+          by = rand_gp,
+          missing = "always",
+          missing_text = "Missing ventilation metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Mechanical ventilation (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  )  |>
+ modify_caption("**Table 3.** Duration of mechanical ventilation up to 44 weeks for participants who survived to 44.0w PMA.")
+
+est.strata.lessthan44
+
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+\newpage
+
+```{r Estimand_S11_rand_more than 44, echo=FALSE, message = FALSE, warning = FALSE}
+## the duration of mechanical ventilation for participants who survive to 44.0 w PMA****
+#Randomised trial eligible participants and allocated siblings from multiple births, excluding participants who withdrew, were lost to follow-up, discharged to #non-participating hospital## or died within 44.0 w PMA.
+
+##Survival to 44wPMA: 11 confirmed died, 520 confirmed alive, 213 - survival stauts missing from the data      
+
+est.strata.morethan44 <- data_11_elig %>% #check this number against the CONSORT
+  #filter(death_44wpma != 1, withdraw_44wpma != 1) %>%
+  filter(as.Date(dischhome_dtm) > (as.Date(date_36wpma) + days(56)) | is.na(dischhome_dtm)) %>%
+  mutate(
+   # Mechanical_ventilation_duration = as.numeric(Mechanical_ventilation_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, rand_gp, nonrand_gp, Mechanical_ventilation_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = Mechanical_ventilation_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = rand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = Mechanical_ventilation_duration,
+          by = rand_gp,
+          type = list(Mechanical_ventilation_duration ~ "continuous"),
+          missing = "always",
+          missing_text = "Missing ventilation metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Mechanical ventilation (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) |>
+ modify_caption("**Table 4.** Duration of mechanical ventilation more than 44 weeks for participants who survived to 44.0wks PMA.")
+
+est.strata.morethan44
+
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+\newpage
+#Siblings
+
+```{r Estimand_S11_nonrand_lessthan44, echo=FALSE, message = FALSE, warning = FALSE}
+
+
+est.strata.nonrand <- data_11_sib %>%
+  #filter(death_44wpma != 1, withdraw_yn != 1) %>%
+  filter(as.Date(dischhome_dtm) <= (as.Date(date_36wpma) + days(56))) %>%
+  mutate(
+    Mechanical_ventilation_duration = as.numeric(Mechanical_ventilation_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, nonrand_gp, Mechanical_ventilation_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = Mechanical_ventilation_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = nonrand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = Mechanical_ventilation_duration,
+          by = nonrand_gp,
+          missing = "always",
+          missing_text = "Missing ventilation metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Mechanical ventilation (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) 
+
+est.strata.nonrand
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+\newpage
+
+```{r Estimand_S11_nonrand_morethan44, echo=FALSE, message = FALSE, warning = FALSE}
+
+
+est.strata.nonrand.more <- data_11_sib %>%
+  #filter(death_44wpma != 1, withdraw_yn != 1) %>%
+  filter(as.Date(dischhome_dtm) > (as.Date(date_36wpma) + days(56)) | is.na(dischhome_dtm)) %>%
+  mutate(
+    Mechanical_ventilation_duration = as.numeric(Mechanical_ventilation_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, nonrand_gp, Mechanical_ventilation_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = Mechanical_ventilation_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = nonrand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = Mechanical_ventilation_duration,
+          by = nonrand_gp,
+          missing = "always",
+          missing_text = "Missing ventilation metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Mechanical ventilation (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) 
+
+est.strata.nonrand.more
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+\newpage
+
+#ESTIMAND 12
+
+```{r Estimand_S12_rand, echo=FALSE, message = FALSE, warning = FALSE}
+## the duration of mechanical_respiratory_support_duration for participants who survive to 44.0 w PMA****
+#Randomised trial eligible participants and allocated siblings from multiple births, excluding participants who withdrew, were lost to follow-up, discharged to #non-participating hospital## or died within 44.0 w PMA.
+
+##Survival to 44wPMA: 11 confirmed died, 520 confirmed alive, 213 - survival stauts missing from the data      
+
+est.strata.12.lessthan44 <- data_12_elig %>%
+  #filter(death_44wpma != 1, withdraw_yn != 1) %>%
+  filter(as.Date(dischhome_dtm) <= (as.Date(date_36wpma) + days(56))) %>%
+  mutate(
+    mechanical_respiratory_support_duration = as.numeric(mechanical_respiratory_support_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, rand_gp, mechanical_respiratory_support_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = mechanical_respiratory_support_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = rand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = mechanical_respiratory_support_duration,
+          by = rand_gp,
+          missing = "always",
+          missing_text = "Missing respiratory support metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Mechanical respiratory support (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) |>
+ modify_caption("**Table 4.** Duration of mechanical respiratory support duration up to 44 weeks for participants who survived to 44.0wks PMA.")
+
+est.strata.12.lessthan44
+
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+\newpage
+
+```{r Estimand_S12_rand_morethan44, echo = FALSE, message = FALSE, warning = FALSE}
+## the duration of mechanical_respiratory_support_duration for participants who survive to 44.0 w PMA****
+#Randomised trial eligible participants and allocated siblings from multiple births, excluding participants who withdrew, were lost to follow-up, discharged to #non-participating hospital## or died within 44.0 w PMA.
+
+##Survival to 44wPMA: 11 confirmed died, 520 confirmed alive, 213 - survival stauts missing from the data      
+
+est.strata.12.morethan44 <- data_12_elig %>%
+  #filter(death_44wpma != 1, withdraw_yn != 1) %>%
+  filter(as.Date(dischhome_dtm) > (as.Date(date_36wpma) + days(56))| is.na(dischhome_dtm)) %>%
+  mutate(
+    mechanical_respiratory_support_duration = as.numeric(mechanical_respiratory_support_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, rand_gp, mechanical_respiratory_support_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = mechanical_respiratory_support_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = rand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = mechanical_respiratory_support_duration,
+          by = rand_gp,
+          missing = "always",
+          missing_text = "Missing respiratory support metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Mechanical respiratory support (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) |>
+modify_caption("**Table 5.** Duration of mechanical respiratory support duration more than 44 weeks for participants who survived to 44.0wks PMA.")
+
+est.strata.12.morethan44
+
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+
+```{r Estimand_S12_nonrand_less than44, echo=FALSE, message = FALSE, warning = FALSE}
+
+
+est.strata.nonrand.12 <- data_12_sib %>%
+  filter(as.Date(dischhome_dtm) <= (as.Date(date_36wpma) + days(56))) %>%
+  mutate(
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, nonrand_gp, mechanical_respiratory_support_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = mechanical_respiratory_support_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = nonrand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = mechanical_respiratory_support_duration,
+          by = nonrand_gp,
+          missing = "always",
+          missing_text = "Missing respiratory support metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Mechanical respiratory support duration (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) 
+est.strata.nonrand.12
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+
+\newpage
+
+```{r Estimand_S12_sib_morethan44, echo=FALSE, message = FALSE, warning = FALSE}
+###
+
+est.strata.sib.12.more.than44 <- data_12_sib %>%
+  #filter(death_44wpma != 1, withdraw_yn != 1) %>%
+  filter(as.Date(dischhome_dtm) > (as.Date(date_36wpma) + days(56))| is.na(dischhome_dtm)) %>%
+  mutate(
+    mechanical_respiratory_support_duration = as.numeric(mechanical_respiratory_support_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1
+  ) %>%
+  dplyr::select(strata, nonrand_gp, mechanical_respiratory_support_duration, recr_hosp.factor, overall_line) %>%
+
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = mechanical_respiratory_support_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = nonrand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = mechanical_respiratory_support_duration,
+          by = nonrand_gp,
+          type = list(mechanical_respiratory_support_duration ~ "continuous"),
+          missing = "always",
+          missing_text = "Missing respiratory support metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Mechanical respiratory support duration (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  )
+
+est.strata.sib.12.more.than44
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+#ESTIMAND 13
+
+```{r Estimand_S13_rand, echo=FALSE, message = FALSE, warning = FALSE}
+## the duration of oxygen_supplementation_duration for participants who survive to 44.0 w PMA****
+#Randomised trial eligible participants and allocated siblings from multiple births, excluding participants who withdrew, were lost to follow-up, discharged to #non-participating hospital## or died within 44.0 w PMA.
+
+##Survival to 44wPMA: 11 confirmed died, 520 confirmed alive, 213 - survival stauts missing from the data      
+
+est.strata.13.44 <- data_13_elig %>%
+  filter(as.Date(dischhome_dtm) <= (as.Date(date_36wpma) + days(56))) %>%
+  mutate(
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, rand_gp, oxygen_supplementation_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = oxygen_supplementation_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = rand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = oxygen_supplementation_duration,
+          by = rand_gp,
+          missing = "always",
+          missing_text = "Missing respiratory support metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Oxygen supplementation duration (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) |>
+  modify_caption("**Table 6.** Duration of oxygen supplementation duration up to than 44 weeks for participants who survived to 44.0wks PMA.")
+
+est.strata.13.44
+
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+```{r Estimand_S13_rand_morethan44, echo=FALSE, message = FALSE, warning = FALSE}
+## the duration of oxygen_supplementation_duration for participants who survive to 44.0 w PMA****
+#Randomised trial eligible participants and allocated siblings from multiple births, excluding participants who withdrew, were lost to follow-up, discharged to #non-participating hospital## or died within 44.0 w PMA.
+
+##Survival to 44wPMA: 11 confirmed died, 520 confirmed alive, 213 - survival stauts missing from the data
+
+est.strata.13.more44 <- data_13_elig %>%
+  filter(as.Date(dischhome_dtm) > (as.Date(date_36wpma) + days(56))| is.na(dischhome_dtm)) %>%
+  mutate(
+    oxygen_supplementation_duration = as.numeric(oxygen_supplementation_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1
+  ) %>%
+  dplyr::select(strata, rand_gp, oxygen_supplementation_duration, recr_hosp.factor, overall_line) %>%
+
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = oxygen_supplementation_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = rand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = oxygen_supplementation_duration,
+          by = rand_gp,
+          missing = "always",
+          missing_text = "Missing respiratory support metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Oxygen supplementation duration (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) |>
+  modify_caption("**Table 7.** Duration of oxygen supplementation duration more than 44 weeks for participants who survived to 44.0wks PMA.")
+est.strata.13.more44
+
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+\newpage
+
+```{r Estimand_S13_nonrand_44, echo=FALSE, message = FALSE, warning = FALSE}
+
+est.strata.nonrand.13.44 <- data_13_sib %>%
+  filter(as.Date(dischhome_dtm) <= (as.Date(date_36wpma) + days(56))) %>%
+  mutate(
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, nonrand_gp, oxygen_supplementation_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = oxygen_supplementation_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = nonrand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = oxygen_supplementation_duration,
+          by = nonrand_gp,
+          missing = "always",
+          missing_text = "Missing oxygen supplementation metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Oxygen supplementation duration (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) 
+
+est.strata.nonrand.13.44
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+\newpage
+
+```{r Estimand_S13_nonrand_morethan44, echo=FALSE, message = FALSE, warning = FALSE}
+
+est.strata.nonrand.13.morethan44 <- data_13_sib %>%
+  filter(as.Date(dischhome_dtm) > (as.Date(date_36wpma) + days(56))| is.na(dischhome_dtm)) %>%
+  mutate(
+    oxygen_supplementation_duration = as.numeric(oxygen_supplementation_duration),
+    strata = case_when(
+      ga_strata == "1" ~ "<28 weeks",
+      ga_strata == "2" ~ "28 to <32 weeks",
+      .default = "Unknown strata"
+    ),
+    strata = factor(strata, levels = c("<28 weeks", "28 to <32 weeks", "Unknown strata")),
+    
+    # 1. Clean missing factor data beforehand so tbl_continuous sees it as a valid row
+    recr_hosp.factor = fct_na_value_to_level(factor(recr_hosp.factor), level = "(Missing Hospital Data)"),
+    overall_line = 1 
+  ) %>%
+  dplyr::select(strata, nonrand_gp, oxygen_supplementation_duration, recr_hosp.factor, overall_line) %>%
+  
+  tbl_strata(
+    strata = strata,
+    .tbl_fun = ~ {
+      # 2. Main Table: Continuous statistics for overall group and hospital rows
+      t1 <- .x |>
+        tbl_continuous(
+          variable = oxygen_supplementation_duration,
+          include = c(overall_line, recr_hosp.factor),
+          by = nonrand_gp,
+          statistic = everything() ~ "{median} ({p25}, {p75})",
+          digits = everything() ~ 0,
+          value = list(overall_line ~ 1),
+          label = list(
+            overall_line = "Overall Duration",
+            recr_hosp.factor = "Recruiting Hospital"
+          )
+        )
+
+      t2 <- .x |>
+        tbl_summary(
+          include = oxygen_supplementation_duration,
+          by = nonrand_gp,
+          missing = "always",
+          missing_text = "Missing oxygen supplementation metrics (N)"
+        )
+
+      tbl_stack(list(t1, t2)) %>%
+        modify_header(label = "**Oxygen supplementation duration (h)**")
+    },
+    .header = "*Strata*, N = {n}"
+  ) 
+
+est.strata.nonrand.13.morethan44
+
+## Unadjusted median (with 25th and 75th percentiles) for intervention and control groups by randomisation status and prematurity strata - table
+```
+
+
+\newpage
+
 
 <!-- ```{r Estimand_S19_rand, echo=FALSE, message = FALSE, warning = FALSE} -->
 <!-- ##  risk for cerebral palsy (CP) on General Movements Assessment (GMA) at 36.0 w PMA. -->
