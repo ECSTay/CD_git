@@ -29,7 +29,7 @@ data_E1 <- data_plat %>%
                                     Platipus_score %in% c(11,12,13) ~ 11,
                                     .default = Platipus_score)) %>%
   dplyr::select(Platipus_score, Plat_score_new, rand_gp, ga_strata, multiple, ans.factor, Birth_weight_Z, sex, recr_hosp.factor) %>%
-  tidyr::drop_na(Platipus_score, Plat_score_new, rand_gp, ga_strata, multiple, ans.factor, Birth_weight_Z, sex) %>%
+  #tidyr::drop_na(Platipus_score, Plat_score_new, rand_gp, ga_strata, multiple, ans.factor, Birth_weight_Z, sex) %>%
   add_rcs_splines(x_var = Birth_weight_Z, probs = c(0.1, 0.4, 0.6, 0.9)) %>%
   mutate(platipus_score.f = factor(Plat_score_new, ordered = TRUE))
 
@@ -244,13 +244,18 @@ library(ggplot2)
 
 # 1. Summarize counts and proportions directly from data_E1
 score_levels <- c("1", "4", "5", "6", "7", "8", "9", "10", "11", "15")
+score_labels <- c("1-3", "4", "5", "6", "7", "8", "9", "10", "11-14", "15")
 
 df <- data_E1 %>%
   filter(!is.na(platipus_score.f), !is.na(rand_gp)) %>%
   count(rand_gp, platipus_score.f, .drop = FALSE) %>%
   mutate(
     group = ifelse(as.character(rand_gp) == "0", "Control", "Intervention"),
-    category = factor(as.character(platipus_score.f), levels = score_levels)
+    category = factor(
+      as.character(platipus_score.f),
+      levels = score_levels,
+      labels = score_labels
+    )
   ) %>%
   filter(!is.na(category))
 
@@ -280,7 +285,7 @@ df_lines <- df_bars %>%
   filter(category != tail(score_levels, 1))
 
 # 4. Plot
-ggplot() +
+stacked <- ggplot() +
   geom_segment(
     data = df_lines,
     aes(
@@ -322,3 +327,190 @@ ggplot() +
     legend.position = "bottom"
   ) +
   guides(fill = guide_legend(nrow = 1))
+
+ggsave(
+  filename = "platipus_score.png",
+  plot = stacked,
+  width = 9,          # Wide enough so the 1-row legend and horizontal bars don't crowd
+  height = 5.5,       # Tall enough for two stacked facet panels
+  units = "in",
+  dpi = 300,          # Publication-quality resolution
+  bg = "white"        # Ensures a solid white background instead of transparent
+)
+
+###wtih ga_strata
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+
+# 1. Summarize counts and proportions by ga_strata, rand_gp, and platipus_score.f
+score_levels <- c("1", "4", "5", "6", "7", "8", "9", "10", "11", "15")
+score_labels <- c("1-3", "4", "5", "6", "7", "8", "9", "10", "11-14", "15")
+
+df <- data_E1 %>%
+  filter(!is.na(platipus_score.f), !is.na(rand_gp), !is.na(ga_strata)) %>%
+  mutate(
+    ga_strata = factor(
+      ga_strata,
+      levels = c(1, 2),
+      labels = c("<28 Weeks", "28-<32 Weeks")
+    ),
+    group = factor(
+      ifelse(as.character(rand_gp) == "0", "Control", "Intervention"),
+      levels = c("Control", "Intervention")
+    ),
+    category = factor(
+      as.character(platipus_score.f),
+      levels = score_levels,
+      labels = score_labels
+    )
+  ) %>%
+  filter(!is.na(category), !is.na(ga_strata)) %>%
+  count(ga_strata, group, category, .drop = FALSE)
+
+# 2. Compute cumulative segment coordinates within each stratum and group
+bar_width <- 0.35
+
+df_bars <- df %>%
+  group_by(ga_strata, group) %>%
+  arrange(category, .by_group = TRUE) %>%
+  mutate(
+    prop = n / sum(n),
+    xmax = cumsum(prop),
+    xmin = lag(xmax, default = 0)
+  ) %>%
+  ungroup() %>%
+  mutate(
+    # Top bar = Control (y = 2), Bottom bar = Intervention (y = 1)
+    y_num = ifelse(group == "Control", 2, 1),
+    ymin = y_num - bar_width / 2,
+    ymax = y_num + bar_width / 2
+  )
+
+# 3. Create connector lines for each category boundary within each stratum
+df_lines <- df_bars %>%
+  dplyr::select(ga_strata, group, category, xmax) %>%
+  pivot_wider(names_from = group, values_from = xmax) %>%
+  filter(category != tail(score_labels, 1))
+
+# 4. Plot with vertical facets by ga_strata
+p <- ggplot() +
+  geom_segment(
+    data = df_lines,
+    aes(
+      x = Control,
+      xend = Intervention,
+      y = 2 - bar_width / 2,
+      yend = 1 + bar_width / 2
+    ),
+    color = "grey45",
+    linetype = "dashed",
+    linewidth = 0.5
+  ) +
+  geom_rect(
+    data = df_bars,
+    aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax, fill = category),
+    color = "white",
+    linewidth = 0.3
+  ) +
+  facet_wrap(~ ga_strata, ncol = 1) +
+  scale_y_continuous(
+    breaks = c(1, 2),
+    labels = c("Intervention", "Control"),
+    expand = expansion(mult = 0.25)
+  ) +
+  scale_x_continuous(
+    labels = scales::percent_format(accuracy = 1),
+    expand = expansion(mult = c(0.01, 0.01))
+  ) +
+  scale_fill_viridis_d(option = "viridis", direction = -1) +
+  labs(
+    x = "Percentage of participants",
+    y = NULL,
+    fill = "PLATIPUS Score"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.text = element_text(face = "bold", size = 12, hjust = 0),
+    legend.position = "bottom"
+  ) +
+  guides(fill = guide_legend(nrow = 1))
+ggsave(
+  filename = "platipus_score_by_ga_strata.png",
+  plot = p,
+  width = 9,          # Wide enough so the 1-row legend and horizontal bars don't crowd
+  height = 5.5,       # Tall enough for two stacked facet panels
+  units = "in",
+  dpi = 300,          # Publication-quality resolution
+  bg = "white"        # Ensures a solid white background instead of transparent
+)
+####TABLE
+
+library(dplyr)
+library(forcats)
+library(gtsummary)
+
+# 1. Prepare data and turn NA into an explicit factor level
+df_prep <- data_E1 %>%
+  mutate(
+    rand_gp = factor(
+      rand_gp,
+      levels = c(0, 1),
+      labels = c("Control", "Intervention")
+    ),
+    ga_strata = factor(
+      ga_strata,
+      levels = c(1, 2),
+      labels = c("<28 Weeks", "28-<32 Weeks")
+    ),
+    platipus_score.f = factor(platipus_score.f) %>%
+      fct_recode(
+        "1-3"   = "1",
+        "11-14" = "11"
+      ) %>%
+      fct_na_value_to_level(level = "Missing") # Places "Missing" as the final row
+  )
+
+# 2. Define the reusable summary function
+make_platipus_tbl <- function(data) {
+  data %>%
+    tbl_summary(
+      by = rand_gp,
+      include = platipus_score.f,
+      label = list(platipus_score.f ~ "PLATIPUS Score"),
+      statistic = list(all_categorical() ~ "{n} ({p}%)"),
+      digits = list(all_categorical() ~ c(0, 1)),
+      missing = "no" # Handled as an explicit factor level above
+    )
+}
+
+# 3. Create individual tables for each stratum and Overall
+df_u28   <- df_prep %>% filter(ga_strata == "<28 Weeks")
+df_28_32 <- df_prep %>% filter(ga_strata == "28-<32 Weeks")
+
+tbl_u28     <- make_platipus_tbl(df_u28)
+tbl_28_32   <- make_platipus_tbl(df_28_32)
+tbl_overall <- make_platipus_tbl(df_prep)
+
+# 4. Merge all three side-by-side with explicit spanning headers
+tbl_final <- tbl_merge(
+  tbls = list(tbl_u28, tbl_28_32, tbl_overall),
+  tab_spanner = c(
+    paste0("**<28 Weeks**, N = ", nrow(df_u28)),
+    paste0("**28-<32 Weeks**, N = ", nrow(df_28_32)),
+    paste0("**Overall**, N = ", nrow(df_prep))
+  )
+) %>%
+  bold_labels()
+
+
+# Print the final table
+tbl_final
+
+tbl_final %>%
+  as_flex_table() %>%
+  fontsize(size = 9, part = "all") %>%
+  autofit() %>%
+  save_as_docx(path = "platipus_score_table.docx")
